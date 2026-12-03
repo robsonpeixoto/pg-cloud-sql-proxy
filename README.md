@@ -2,21 +2,25 @@
 
 Open `psql` on a Cloud SQL for PostgreSQL instance with IAM database authentication. All of it runs in a rootless container.
 
-The Google login happens inside the container. The OAuth token stays in the container's filesystem and is deleted when the container exits (`--rm`). Nothing is written to `~/.config/gcloud` on the host, and no volume is mounted.
+The Google login happens inside the container. The OAuth token stays in the container's filesystem and is deleted with the container (`docker rm`, or on exit with `--rm`). Nothing is written to `~/.config/gcloud` on the host, and no volume is mounted.
 
 ## Usage
 
-### With the published image
-
 ```bash
 docker run -it --name my-db-access \
+  --cap-drop ALL --security-opt no-new-privileges \
   -e CONNECTION_NAME='my-project:my-region:my-instance' \
   -e DB_USER='me@my-company.com' \
   -e DB_NAME='my-database' \
   robsonpeixoto/pg-cloud-sql-proxy
 ```
 
-The container asks you to log in with Google, then opens `psql`. The image is published for `linux/amd64` and `linux/arm64`.
+The image is published for `linux/amd64` and `linux/arm64`.
+
+1. The container prints a Google sign-in URL.
+2. Open it in your browser, sign in, and paste the verification code back into the terminal.
+3. `cloud-sql-proxy` starts in the background, and `psql` opens.
+4. Exit `psql`. The proxy and the container stop.
 
 To connect again without a new login, restart the same container:
 
@@ -32,30 +36,19 @@ To delete the container and its token:
 docker rm my-db-access
 ```
 
-### With the `pgcsp` wrapper
+### Modes
 
-```bash
-cp config.env.example config.env   # then fill it in
-./pgcsp                            # builds the image on the first run, then opens psql
-```
+Put the mode and its arguments after the image name:
 
-1. The container prints a Google sign-in URL.
-2. Open it in your browser, sign in, and paste the verification code back into the terminal.
-3. `cloud-sql-proxy` starts in the background, and `psql` opens.
-4. Exit `psql`. The proxy stops, and the container and its token are deleted.
-
-Other modes:
-
-| Command | What it does |
+| Arguments | What it does |
 | --- | --- |
-| `./pgcsp psql -c 'select 1'` | Passes the extra arguments to `psql` |
-| `./pgcsp shell` | Opens `bash` with the proxy running and `PG*` variables set |
-| `./pgcsp proxy` | Runs only the proxy, published on `127.0.0.1:$PROXY_PORT`, for GUI clients |
-| `./pgcsp build` | Rebuilds the image, for example after you change `CLOUD_SQL_PROXY_VERSION` |
+| `psql -c 'select 1'` | Passes the extra arguments to `psql` |
+| `shell` | Opens `bash` with the proxy running and `PG*` variables set |
+| `proxy` | Runs only the proxy, for GUI clients. Add `-p 127.0.0.1:5432:5432` to reach it from the host |
 
-`DOCKER=podman ./pgcsp` uses Podman instead of Docker.
+Podman accepts the same commands.
 
-## Configuration (`config.env`)
+## Environment variables
 
 | Variable | Meaning |
 | --- | --- |
@@ -86,7 +79,7 @@ sequenceDiagram
     participant G as Google OAuth
     participant P as cloud-sql-proxy
     participant DB as Cloud SQL
-    You->>C: ./pgcsp
+    You->>C: docker run -it
     C->>You: sign-in URL
     You->>G: sign in in the browser
     G->>You: verification code
@@ -96,14 +89,14 @@ sequenceDiagram
     P->>DB: TLS tunnel, IAM login token as password
     C->>You: psql prompt
     You->>C: \q
-    C->>C: stop the proxy, the container and its token are deleted
+    C->>C: stop the proxy and the container
 ```
 
 ## Isolation
 
 - The image runs as UID 10001, never root. It also works with rootless Docker or Podman.
 - `tini` is PID 1. There is no systemd.
-- `./pgcsp` adds `--cap-drop ALL` and `--security-opt no-new-privileges`.
+- The image needs no Linux capabilities, so the example `docker run` drops them all (`--cap-drop ALL`) and blocks privilege gain (`--security-opt no-new-privileges`).
 - The image contains `gcloud`, `cloud-sql-proxy` and `psql`, so nothing is installed at run time.
 
 ## Publishing
@@ -121,4 +114,4 @@ Limits of this isolation:
 
 - A process that can use the Docker socket on your host, an AI agent included, can still run `docker exec` or `docker cp` on the running container and read the token. Do not give an agent Docker access while a session is open.
 - A stopped container that you keep for `docker start` still holds the token on disk, and `docker cp` can read it. Run `docker rm` on the container when you are done.
-- In `proxy` mode, any process on the host can connect to `127.0.0.1:$PROXY_PORT` as you, without a password. Use the `psql` or `shell` mode when you can.
+- In `proxy` mode, any process that can reach the published port can connect as you, without a password. Publish it on `127.0.0.1` only. Use the `psql` or `shell` mode when you can.
