@@ -9,6 +9,7 @@ Usage: <image> [MODE] [ARGS...]
 
 Modes:
   psql [ARGS...]   Open psql through the proxy (default). ARGS go to psql.
+  pgcli [ARGS...]  Open pgcli through the proxy. ARGS go to pgcli.
   proxy            Run only the proxy, listening on 0.0.0.0:$PROXY_PORT.
   shell            Open bash with the proxy running in the background.
 
@@ -87,7 +88,7 @@ case "${mode}" in
 	usage
 	exit 0
 	;;
-psql | proxy | shell) ;;
+psql | pgcli | proxy | shell) ;;
 *)
 	usage >&2
 	exit 2
@@ -105,6 +106,10 @@ psql)
 	start_proxy_in_background
 	# Not exec: the EXIT trap must stop the proxy when psql ends.
 	psql "host=127.0.0.1 port=${PROXY_PORT} user=${DB_USER} dbname=${DB_NAME}" "$@"
+	;;
+pgcli)
+	start_proxy_in_background
+	pgcli -h 127.0.0.1 -p "${PROXY_PORT}" -U "${DB_USER}" -d "${DB_NAME}" "$@"
 	;;
 shell)
 	start_proxy_in_background
