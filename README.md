@@ -43,7 +43,8 @@ Put the mode and its arguments after the image name:
 | Arguments | What it does |
 | --- | --- |
 | `psql -c 'select 1'` | Passes the extra arguments to `psql` |
-| `shell` | Opens `bash` with the proxy running and `PG*` variables set |
+| `pgcli` | Opens `pgcli` instead of `psql`, with autocompletion and syntax highlighting. Extra arguments go to `pgcli` |
+| `shell` | Opens `bash` with the proxy running and `PG*` variables set. `psql` and `pgcli` both use them |
 | `proxy` | Runs only the proxy, for GUI clients. Add `-p 127.0.0.1:5432:5432` to reach it from the host |
 
 Podman accepts the same commands.
@@ -97,7 +98,7 @@ sequenceDiagram
 - The image runs as UID 10001, never root. It also works with rootless Docker or Podman.
 - `tini` is PID 1. There is no systemd.
 - The image needs no Linux capabilities, so the example `docker run` drops them all (`--cap-drop ALL`) and blocks privilege gain (`--security-opt no-new-privileges`).
-- The image contains `gcloud`, `cloud-sql-proxy` and `psql`, so nothing is installed at run time.
+- The image contains `gcloud`, `cloud-sql-proxy`, `psql` and `pgcli`, so nothing is installed at run time.
 
 ## Publishing
 
