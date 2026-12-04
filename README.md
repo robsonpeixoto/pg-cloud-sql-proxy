@@ -7,7 +7,7 @@ You log in to Google inside the container. The OAuth token stays in the filesyst
 ## Usage
 
 ```bash
-docker run -it --name my-db-access \
+docker run -it --rm \
   --cap-drop ALL --security-opt no-new-privileges \
   -e CONNECTION_NAME='my-project:europe-west1:my-instance' \
   -e DB_USER='me@my-company.com' \
