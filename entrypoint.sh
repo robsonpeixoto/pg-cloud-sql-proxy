@@ -51,12 +51,19 @@ proxy_args() {
 	printf '%s\n' "${args[@]}"
 }
 
+log_proxy_command() {
+	local quoted
+	printf -v quoted ' %q' "$@"
+	echo "Running: cloud-sql-proxy${quoted}" >&2
+}
+
 start_proxy_in_background() {
 	local log=/tmp/cloud-sql-proxy.log
 	mapfile -t args < <(proxy_args)
 	# Truncate before starting: on a restart the old log already says "ready",
 	# and the background redirect may not have truncated it yet.
 	: >"${log}"
+	log_proxy_command "${args[@]}"
 	cloud-sql-proxy "${args[@]}" >"${log}" 2>&1 &
 	PROXY_PID=$!
 	trap 'kill "${PROXY_PID}" 2>/dev/null || true' EXIT
@@ -119,6 +126,7 @@ shell)
 	;;
 proxy)
 	mapfile -t args < <(proxy_args --address 0.0.0.0)
+	log_proxy_command "${args[@]}"
 	exec cloud-sql-proxy "${args[@]}"
 	;;
 esac
