@@ -45,7 +45,7 @@ login() {
 }
 
 proxy_args() {
-  local args=(--auto-iam-authn --port "${PROXY_PORT}")
+  local args=(--enable-builtin-metrics=false --auto-iam-authn --port "${PROXY_PORT}")
   [[ "${PRIVATE_IP}" == "true" ]] && args+=(--private-ip)
   args+=("$@" "${CONNECTION_NAME}")
   printf '%s\n' "${args[@]}"
