@@ -95,30 +95,3 @@ sequenceDiagram
     You->>C: \q
     C->>C: stop the proxy and the container
 ```
-
-## Isolation
-
-- The container runs as UID 10001, never as root. It also works with rootless Docker or Podman.
-- `tini` is PID 1. The image does not use systemd.
-- The image needs no Linux capabilities. Thus the example `docker run` drops all of them (`--cap-drop ALL`).
-- The example also blocks privilege escalation (`--security-opt no-new-privileges`).
-- The image contains `gcloud`, `cloud-sql-proxy`, `psql` and `pgcli`. The container installs nothing at run time.
-
-### Limits of this isolation
-
-CAUTION: Do not give an AI agent access to Docker while a session is open. A process with access to the Docker socket can read the token with `docker exec` or `docker cp`.
-
-CAUTION: When you are done, run `docker rm` on the container. A stopped container keeps the token on disk, and `docker cp` can read it.
-
-CAUTION: In `proxy` mode, publish the port on `127.0.0.1` only. Any process that can reach the port can connect as you, without a password. The `psql`, `pgcli` and `shell` modes do not publish a port.
-
-## Publishing
-
-`.github/workflows/cd.yaml` runs ShellCheck, then builds the image for `linux/amd64` and `linux/arm64`. For a pull request, the workflow only builds the image. For other events, the workflow pushes the image to Docker Hub as `robsonpeixoto/pg-cloud-sql-proxy`:
-
-| Event | Tags |
-| --- | --- |
-| Push to `main` | `latest`, `sha-<short-sha>` |
-| Push of tag `v1.2.3` | `1.2.3`, `1.2`, `sha-<short-sha>` |
-
-The repository needs the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets.
