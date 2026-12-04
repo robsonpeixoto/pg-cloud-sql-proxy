@@ -23,21 +23,7 @@ The image is available for `linux/amd64` and `linux/arm64`.
 4. `cloud-sql-proxy` starts in the background. Then `psql` opens.
 5. Exit `psql`. The proxy and the container stop.
 
-To connect again without a new login, restart the same container:
-
-```bash
-docker start -ai my-db-access
-```
-
-`docker run` always creates a new, empty container, so it always asks for a login. If a container with the name `my-db-access` already exists, `docker run` fails.
-
-`docker start` keeps the filesystem of the container and its Google login. On each start, the entrypoint tries to get an access token with the stored login. If the entrypoint gets a token, it skips the login. If the login is expired or revoked, the entrypoint asks you to log in again.
-
-To delete the container and its token:
-
-```bash
-docker rm my-db-access
-```
+Each `docker run` creates a new, empty container, so it always asks for a login.
 
 ### Modes
 
