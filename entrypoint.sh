@@ -54,7 +54,8 @@ proxy_args() {
 log_proxy_command() {
   local quoted
   printf -v quoted ' %q' "$@"
-  echo "Running: cloud-sql-proxy${quoted}" >&2
+  echo "" >&2
+  echo "cloud-sql-proxy${quoted}" >&2
 }
 
 start_proxy_in_background() {
