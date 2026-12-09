@@ -17,6 +17,8 @@ RUN apt-get update \
 
 COPY --from=proxy /cloud-sql-proxy /usr/local/bin/cloud-sql-proxy
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=0755 revoke-login.sh /usr/local/bin/revoke-login
+COPY psqlrc /usr/local/share/pg-cloud-sql-proxy/psqlrc
 
 # Fixed non-root UID so the image never needs root, under Docker, rootless Docker or Podman.
 RUN useradd --uid 10001 --create-home --shell /bin/bash app

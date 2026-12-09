@@ -4,7 +4,6 @@
 # and the EXIT trap revokes them before the container stops.
 set -euo pipefail
 
-ADC="${HOME}/.config/gcloud/application_default_credentials.json"
 PROXY_PID=""
 SHELL_PID=""
 
@@ -42,23 +41,8 @@ cleanup() {
     kill "${PROXY_PID}" 2>/dev/null
     wait "${PROXY_PID}" 2>/dev/null
   fi
-  revoke_login
+  revoke-login
   exit "${status}"
-}
-
-revoke_login() {
-  [[ -f "${ADC}" ]] || return 0
-  # Revoking the refresh token at Google also invalidates the access tokens
-  # minted from it, so a copied ADC file or token is useless afterwards.
-  local cmd=(gcloud auth application-default revoke --quiet)
-  log_command "${cmd[@]}"
-  if "${cmd[@]}" >/dev/null 2>&1; then
-    echo "Revoked the Google login." >&2
-  else
-    rm -f "${ADC}"
-    echo "warning: could not revoke the Google login; deleted the local credential." >&2
-    echo "warning: revoke it at https://myaccount.google.com/connections" >&2
-  fi
 }
 
 login() {
@@ -152,8 +136,10 @@ case "${mode}" in
 psql)
   start_proxy_in_background
   trap : INT
-  # Not exec: the EXIT trap must stop the proxy and revoke the login.
-  psql "host=127.0.0.1 port=${PROXY_PORT} user=${DB_USER} dbname=${DB_NAME}" "$@"
+  # Not exec: the EXIT trap must stop the proxy. It also revokes the login
+  # if the psqlrc did not, for example when psql fails to log in or gets -X.
+  PSQLRC=/usr/local/share/pg-cloud-sql-proxy/psqlrc \
+    psql "host=127.0.0.1 port=${PROXY_PORT} user=${DB_USER} dbname=${DB_NAME}" "$@"
   ;;
 shell)
   start_proxy_in_background

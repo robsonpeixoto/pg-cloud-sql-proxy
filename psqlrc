@@ -1,0 +1,3 @@
+-- psql reads this file only after it logs in. Cloud SQL checks the Google token
+-- at each login, so this is the earliest moment the revoke is safe.
+\! revoke-login
