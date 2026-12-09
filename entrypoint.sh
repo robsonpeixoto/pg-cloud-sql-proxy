@@ -13,10 +13,9 @@ usage() {
 Usage: <image> [MODE] [ARGS...]
 
 Modes:
-  psql [ARGS...]       Open psql through the proxy (default). ARGS go to psql.
-  harlequin [ARGS...]  Open the harlequin SQL IDE through the proxy. ARGS go to harlequin.
-  proxy                Run only the proxy, listening on 0.0.0.0:$PROXY_PORT.
-  shell                Open bash with the proxy running in the background.
+  psql [ARGS...]   Open psql through the proxy (default). ARGS go to psql.
+  proxy            Run only the proxy, listening on 0.0.0.0:$PROXY_PORT.
+  shell            Open bash with the proxy running in the background.
 
 Environment:
   CONNECTION_NAME  Instance connection name, PROJECT:REGION:INSTANCE (required)
@@ -118,7 +117,7 @@ case "${mode}" in
   usage
   exit 0
   ;;
-psql | harlequin | proxy | shell) ;;
+psql | proxy | shell) ;;
 *)
   usage >&2
   exit 2
@@ -147,11 +146,6 @@ psql)
   trap : INT
   # Not exec: the EXIT trap must stop the proxy and revoke the login.
   psql "host=127.0.0.1 port=${PROXY_PORT} user=${DB_USER} dbname=${DB_NAME}" "$@"
-  ;;
-harlequin)
-  start_proxy_in_background
-  trap : INT
-  harlequin -a postgres -h 127.0.0.1 -p "${PROXY_PORT}" -U "${DB_USER}" -d "${DB_NAME}" "$@"
   ;;
 shell)
   start_proxy_in_background

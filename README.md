@@ -43,7 +43,6 @@ Put the mode and its arguments after the image name:
 | Arguments | What it does |
 | --- | --- |
 | `psql -c 'select 1'` | Opens `psql` (the default mode). Extra arguments go to `psql` |
-| `harlequin` | Opens [harlequin](https://harlequin.sh), a SQL IDE in the terminal, with its Postgres adapter. Extra arguments go to `harlequin` |
 | `shell` | Opens `bash` with the proxy running and the `PG*` variables set. `psql` uses these variables |
 | `proxy` | Runs only the proxy, for GUI clients. To connect from the host, add `-p 127.0.0.1:5432:5432` |
 
