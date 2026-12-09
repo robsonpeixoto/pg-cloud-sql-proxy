@@ -11,20 +11,6 @@ updates:
       prefix: build
       include: scope
 
-  - package-ecosystem: pip
-    directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
-    commit-message:
-      prefix: build
-      include: scope
-    groups:
-      harlequin:
-        patterns:
-          - "harlequin*"
-
   - package-ecosystem: github-actions
     directory: /
     schedule:
