@@ -50,7 +50,9 @@ revoke_login() {
   [[ -f "${ADC}" ]] || return 0
   # Revoking the refresh token at Google also invalidates the access tokens
   # minted from it, so a copied ADC file or token is useless afterwards.
-  if gcloud auth application-default revoke --quiet >/dev/null 2>&1; then
+  local cmd=(gcloud auth application-default revoke --quiet)
+  log_command "${cmd[@]}"
+  if "${cmd[@]}" >/dev/null 2>&1; then
     echo "Revoked the Google login." >&2
   else
     rm -f "${ADC}"
@@ -62,8 +64,9 @@ revoke_login() {
 login() {
   # --no-launch-browser prints a URL and reads the code back, so the flow
   # works in a container with no browser and needs only --tty --interactive.
-  gcloud auth application-default login --no-launch-browser ||
-    die "Google login failed"
+  local cmd=(gcloud auth application-default login --no-launch-browser)
+  log_command "${cmd[@]}"
+  "${cmd[@]}" || die "Google login failed"
 }
 
 proxy_args() {
@@ -73,11 +76,12 @@ proxy_args() {
   printf '%s\n' "${args[@]}"
 }
 
-log_proxy_command() {
+# Prints a command, shell-quoted, before it runs, so the user sees what runs.
+log_command() {
   local quoted
   printf -v quoted ' %q' "$@"
   echo "" >&2
-  echo "cloud-sql-proxy${quoted}" >&2
+  echo "${quoted# }" >&2
 }
 
 start_proxy_in_background() {
@@ -86,7 +90,7 @@ start_proxy_in_background() {
   # Truncate before starting: on a restart the old log already says "ready",
   # and the background redirect may not have truncated it yet.
   : >"${log}"
-  log_proxy_command "${args[@]}"
+  log_command cloud-sql-proxy "${args[@]}"
   cloud-sql-proxy "${args[@]}" >"${log}" 2>&1 &
   PROXY_PID=$!
 
@@ -163,7 +167,7 @@ shell)
   ;;
 proxy)
   mapfile -t args < <(proxy_args --address 0.0.0.0)
-  log_proxy_command "${args[@]}"
+  log_command cloud-sql-proxy "${args[@]}"
   trap : INT
   # Not exec: the EXIT trap must revoke the login when the proxy stops.
   cloud-sql-proxy "${args[@]}"
