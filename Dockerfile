@@ -28,5 +28,7 @@ ENV CLOUDSDK_CORE_DISABLE_USAGE_REPORTING=true \
     PROXY_PORT=5432 \
     PRIVATE_IP=true
 
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+# -g sends signals to the whole process group, so docker stop reaches the
+# client too and the entrypoint can revoke the login before the container stops.
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/entrypoint.sh"]
 CMD ["psql"]

@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Logs in with Google inside the container, starts cloud-sql-proxy, then runs
-# the requested mode. The credentials live only in this container's filesystem.
+# the requested mode. The credentials live only in this container's filesystem,
+# and the EXIT trap revokes them before the container stops.
 set -euo pipefail
+
+ADC="${HOME}/.config/gcloud/application_default_credentials.json"
+PROXY_PID=""
+SHELL_PID=""
 
 usage() {
   cat <<'EOF'
@@ -27,17 +32,35 @@ die() {
   exit 1
 }
 
-login() {
-  # A restarted container (docker start -ai) still holds the ADC file from
-  # the previous run; minting a token proves its refresh token still works.
-  # The file test comes first: without the file, gcloud spends ~12s probing
-  # for a GCE metadata server before it fails.
-  local adc="${HOME}/.config/gcloud/application_default_credentials.json"
-  if [[ -f "${adc}" ]] &&
-    gcloud auth application-default print-access-token >/dev/null 2>&1; then
-    echo "Reusing the existing Google login." >&2
-    return
+cleanup() {
+  local status=$?
+  set +e
+  if [[ -n "${SHELL_PID}" ]]; then
+    kill -HUP "${SHELL_PID}" 2>/dev/null
+    wait "${SHELL_PID}" 2>/dev/null
   fi
+  if [[ -n "${PROXY_PID}" ]]; then
+    kill "${PROXY_PID}" 2>/dev/null
+    wait "${PROXY_PID}" 2>/dev/null
+  fi
+  revoke_login
+  exit "${status}"
+}
+
+revoke_login() {
+  [[ -f "${ADC}" ]] || return 0
+  # Revoking the refresh token at Google also invalidates the access tokens
+  # minted from it, so a copied ADC file or token is useless afterwards.
+  if gcloud auth application-default revoke --quiet >/dev/null 2>&1; then
+    echo "Revoked the Google login." >&2
+  else
+    rm -f "${ADC}"
+    echo "warning: could not revoke the Google login; deleted the local credential." >&2
+    echo "warning: revoke it at https://myaccount.google.com/connections" >&2
+  fi
+}
+
+login() {
   # --no-launch-browser prints a URL and reads the code back, so the flow
   # works in a container with no browser and needs only --tty --interactive.
   gcloud auth application-default login --no-launch-browser ||
@@ -67,7 +90,6 @@ start_proxy_in_background() {
   log_proxy_command "${args[@]}"
   cloud-sql-proxy "${args[@]}" >"${log}" 2>&1 &
   PROXY_PID=$!
-  trap 'kill "${PROXY_PID}" 2>/dev/null || true' EXIT
 
   for _ in $(seq 1 60); do
     if ! kill -0 "${PROXY_PID}" 2>/dev/null; then
@@ -107,27 +129,49 @@ esac
 [[ "${mode}" == "proxy" ]] || require_db_env
 [[ -t 0 ]] || die "run the container with --interactive --tty, the Google login asks for a code"
 
+# Bash skips the EXIT trap when an untrapped signal kills it, so turn each
+# signal into an exit. tini -g also sends TERM to the client, which then exits.
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 login
 
+# Ctrl-C in the client also reaches this script. From here on it must not
+# make the script exit, because the client handles it (psql cancels the query).
+# A no-op handler, unlike an ignored signal, is not inherited by the client.
 case "${mode}" in
 psql)
   start_proxy_in_background
-  # Not exec: the EXIT trap must stop the proxy when psql ends.
+  trap : INT
+  # Not exec: the EXIT trap must stop the proxy and revoke the login.
   psql "host=127.0.0.1 port=${PROXY_PORT} user=${DB_USER} dbname=${DB_NAME}" "$@"
   ;;
 pgcli)
   start_proxy_in_background
+  trap : INT
   pgcli -h 127.0.0.1 -p "${PROXY_PORT}" -U "${DB_USER}" -d "${DB_NAME}" "$@"
   ;;
 shell)
   start_proxy_in_background
   export PGHOST=127.0.0.1 PGPORT="${PROXY_PORT}" PGUSER="${DB_USER}" PGDATABASE="${DB_NAME}"
   echo "Proxy is running. psql connects with the PG* variables already set." >&2
-  bash -i
+  trap : INT
+  # An interactive bash moves to its own process group, so tini -g does not
+  # reach it, and it ignores TERM. Run it in the background on the terminal
+  # and wait: the TERM trap then runs at once and cleanup ends it with HUP.
+  # Bash ignores INT and QUIT in background jobs; env restores them, so
+  # Ctrl-C still stops the commands run in the shell.
+  env --default-signal=INT,QUIT bash -i <&0 &
+  SHELL_PID=$!
+  wait "${SHELL_PID}"
   ;;
 proxy)
   mapfile -t args < <(proxy_args --address 0.0.0.0)
   log_proxy_command "${args[@]}"
-  exec cloud-sql-proxy "${args[@]}"
+  trap : INT
+  # Not exec: the EXIT trap must revoke the login when the proxy stops.
+  cloud-sql-proxy "${args[@]}"
   ;;
 esac
