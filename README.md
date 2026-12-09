@@ -9,7 +9,7 @@ You log in to Google inside the container. The OAuth token stays in a `tmpfs` (m
 ```bash
 docker run -it --rm \
   --cap-drop ALL --security-opt no-new-privileges \
-  --tmpfs /home/app/.config:uid=10001,gid=10001,mode=0700 \
+  --tmpfs /home/app/.config \
   -e CONNECTION_NAME='my-project:my-region:my-instance' \
   -e DB_USER='me@my-company.com' \
   -e DB_NAME='my-database' \
@@ -20,7 +20,7 @@ docker run -it --rm \
 
 gcloud writes the token to `/home/app/.config/gcloud/application_default_credentials.json`. Without `--tmpfs`, this file goes to the writable layer of the container, which is a directory on the disk of the host. With rootless Docker or Podman, your host user owns that directory. Any process that runs as your user, an AI agent for example, can then read the token without `docker exec`.
 
-With `--tmpfs`, the file stays in memory, in the mount namespace of the container. It never goes to the disk, and Docker discards it when the container stops. The options make the mount private to the container user: `uid` and `gid` give it to the `app` user (10001), and `mode=0700` blocks all other users.
+With `--tmpfs`, the file stays in memory, in the mount namespace of the container. It never goes to the disk, and Docker discards it when the container stops.
 
 `--tmpfs` does not stop a process that can run `docker exec` or `docker cp`: such a process controls the container. To protect the token from an AI agent, do not let the agent use Docker or Podman.
 
