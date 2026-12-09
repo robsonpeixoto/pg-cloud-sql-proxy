@@ -72,6 +72,8 @@ Yes. The proxy always needs a Google credential. The proxy (v2.28.2) accepts the
 
 As a result, you cannot skip the login. You can only move it to a different place. This project runs the login in the container with `--no-launch-browser`. This flag prints a URL and reads the code from the terminal. For this reason, the container needs `--interactive --tty`.
 
+The login asks only for the scopes the proxy needs: `cloud-platform` and `sqlservice.login`. gcloud refuses a login without `cloud-platform`, so the token still gives access to all of Google Cloud as you, not only to Cloud SQL. The revoke on exit limits how long a copied token is valid.
+
 ```mermaid
 sequenceDiagram
     actor You

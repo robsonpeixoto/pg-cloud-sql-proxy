@@ -64,7 +64,12 @@ revoke_login() {
 login() {
   # --no-launch-browser prints a URL and reads the code back, so the flow
   # works in a container with no browser and needs only --tty --interactive.
-  local cmd=(gcloud auth application-default login --no-launch-browser)
+  # Only the scopes the proxy needs, not gcloud's default openid and
+  # userinfo.email. gcloud refuses a list without cloud-platform, which the
+  # proxy also uses for the Cloud SQL Admin API; sqlservice.login allows the
+  # IAM database login.
+  local scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/sqlservice.login
+  local cmd=(gcloud auth application-default login --no-launch-browser "--scopes=${scopes}")
   log_command "${cmd[@]}"
   "${cmd[@]}" || die "Google login failed"
 }
