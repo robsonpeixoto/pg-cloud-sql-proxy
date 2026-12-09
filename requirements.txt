@@ -1,0 +1,2 @@
+harlequin==2.18.0
+harlequin-postgres==1.6.0
