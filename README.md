@@ -2,7 +2,7 @@
 
 Open `psql` on a Cloud SQL for PostgreSQL instance with IAM database authentication. All the tools run in a rootless container.
 
-You log in to Google inside the container. The OAuth token stays in the filesystem of the container. When you delete the container (`docker rm`, or `--rm` on exit), Docker deletes the token too. The container writes nothing to `~/.config/gcloud` on the host, and it uses no volume.
+You log in to Google inside the container. The OAuth token stays in the filesystem of the container. Before the container stops, it revokes the token at Google, so a copy of the token is no longer valid. The container writes nothing to `~/.config/gcloud` on the host, and it uses no volume.
 
 ## Usage
 
@@ -21,7 +21,9 @@ The image is available for `linux/amd64` and `linux/arm64`.
 2. Open the URL in your browser and log in.
 3. Copy the verification code from the browser into the terminal.
 4. `cloud-sql-proxy` starts in the background. Then `psql` opens.
-5. Exit `psql`. The proxy and the container stop.
+5. Exit `psql`. The proxy stops, the container revokes the Google token, and the container stops.
+
+The container also revokes the token when `docker stop` stops it. It cannot revoke the token after `docker kill` (`SIGKILL`). If the revoke fails, for example without network access, the container deletes the local token and prints a warning. Then revoke the access yourself at <https://myaccount.google.com/connections>.
 
 Each `docker run` creates a new, empty container, so it always asks for a login.
 
@@ -79,5 +81,7 @@ sequenceDiagram
     P->>DB: TLS tunnel, IAM login token as password
     C->>You: psql prompt
     You->>C: \q
-    C->>C: stop the proxy and the container
+    C->>P: stop
+    C->>G: revoke the ADC refresh token
+    C->>C: stop the container
 ```
