@@ -30,7 +30,14 @@ The image is available for `linux/amd64` and `linux/arm64`.
 2. Open the URL in your browser and log in.
 3. Copy the verification code from the browser into the terminal.
 4. `cloud-sql-proxy` starts in the background. Then `psql` opens.
-5. Exit `psql`. The proxy stops, the container revokes the Google token, and the container stops.
+5. As soon as `psql` logs in, the container revokes the Google token. The open `psql` session continues to work.
+6. Exit `psql`. The proxy stops, and the container stops.
+
+### The token works for one login only
+
+In `psql` mode, the token is valid only until `psql` logs in. Cloud SQL checks the token at each login, so the container cannot revoke it earlier. A `psqlrc` file runs the revoke, because `psql` reads this file only after a successful login. The open session does not need the token again. A new login in the same container fails, for example `\c` or the reconnect after a lost connection. To connect again, start a new container.
+
+`psql -X` does not read the `psqlrc` file. Then the token stays valid until `psql` exits, as in the `shell` and `proxy` modes. These modes open more than one connection, so they revoke the token only when they stop.
 
 The container also revokes the token when `docker stop` stops it. It cannot revoke the token after `docker kill` (`SIGKILL`). If the revoke fails, for example without network access, the container deletes the local token and prints a warning. Then revoke the access yourself at <https://myaccount.google.com/connections>.
 
@@ -72,7 +79,7 @@ Yes. The proxy always needs a Google credential. The proxy (v2.28.2) accepts the
 
 As a result, you cannot skip the login. You can only move it to a different place. This project runs the login in the container with `--no-launch-browser`. This flag prints a URL and reads the code from the terminal. For this reason, the container needs `--interactive --tty`.
 
-The login asks only for the scopes the proxy needs: `cloud-platform` and `sqlservice.login`. gcloud refuses a login without `cloud-platform`, so the token still gives access to all of Google Cloud as you, not only to Cloud SQL. The revoke on exit limits how long a copied token is valid.
+The login asks only for the scopes the proxy needs: `cloud-platform` and `sqlservice.login`. gcloud refuses a login without `cloud-platform`, so the token still gives access to all of Google Cloud as you, not only to Cloud SQL. The revoke after the login limits how long a copied token is valid.
 
 ```mermaid
 sequenceDiagram
@@ -89,9 +96,10 @@ sequenceDiagram
     C->>C: store ADC in the tmpfs at /home/app/.config/gcloud
     C->>P: start in the background
     P->>DB: TLS tunnel, IAM login token as password
+    C->>C: psql logs in, then reads its psqlrc
+    C->>G: revoke the ADC refresh token
     C->>You: psql prompt
     You->>C: \q
     C->>P: stop
-    C->>G: revoke the ADC refresh token
     C->>C: stop the container
 ```
