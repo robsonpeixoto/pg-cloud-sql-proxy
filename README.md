@@ -2,18 +2,27 @@
 
 Open `psql` on a Cloud SQL for PostgreSQL instance with IAM database authentication. All the tools run in a rootless container.
 
-You log in to Google inside the container. The OAuth token stays in the filesystem of the container. Before the container stops, it revokes the token at Google, so a copy of the token is no longer valid. The container writes nothing to `~/.config/gcloud` on the host, and it uses no volume.
+You log in to Google inside the container. The OAuth token stays in a `tmpfs` (memory) mount of the container. Before the container stops, it revokes the token at Google, so a copy of the token is no longer valid. The container writes nothing to `~/.config/gcloud` on the host, and it uses no volume.
 
 ## Usage
 
 ```bash
 docker run -it --rm \
   --cap-drop ALL --security-opt no-new-privileges \
+  --tmpfs /home/app/.config:uid=10001,gid=10001,mode=0700 \
   -e CONNECTION_NAME='my-project:my-region:my-instance' \
   -e DB_USER='me@my-company.com' \
   -e DB_NAME='my-database' \
   robsonpeixoto/pg-cloud-sql-proxy
 ```
+
+### Why `--tmpfs`
+
+gcloud writes the token to `/home/app/.config/gcloud/application_default_credentials.json`. Without `--tmpfs`, this file goes to the writable layer of the container, which is a directory on the disk of the host. With rootless Docker or Podman, your host user owns that directory. Any process that runs as your user, an AI agent for example, can then read the token without `docker exec`.
+
+With `--tmpfs`, the file stays in memory, in the mount namespace of the container. It never goes to the disk, and Docker discards it when the container stops. The options make the mount private to the container user: `uid` and `gid` give it to the `app` user (10001), and `mode=0700` blocks all other users.
+
+`--tmpfs` does not stop a process that can run `docker exec` or `docker cp`: such a process controls the container. To protect the token from an AI agent, do not let the agent use Docker or Podman.
 
 The image is available for `linux/amd64` and `linux/arm64`.
 
@@ -76,7 +85,7 @@ sequenceDiagram
     You->>G: log in with the browser
     G->>You: verification code
     You->>C: paste the code
-    C->>C: store ADC in /home/app/.config/gcloud
+    C->>C: store ADC in the tmpfs at /home/app/.config/gcloud
     C->>P: start in the background
     P->>DB: TLS tunnel, IAM login token as password
     C->>You: psql prompt
