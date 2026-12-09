@@ -80,8 +80,7 @@ proxy_args() {
 log_command() {
   local quoted
   printf -v quoted ' %q' "$@"
-  echo "" >&2
-  echo "${quoted# }" >&2
+  printf '\n$ %s\n\n' "${quoted# }" >&2
 }
 
 start_proxy_in_background() {
