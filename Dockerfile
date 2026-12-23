@@ -27,7 +27,6 @@ WORKDIR /home/app
 
 ENV CLOUDSDK_CORE_DISABLE_USAGE_REPORTING=true \
     CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK=true \
-    PROXY_PORT=5432 \
     PRIVATE_IP=true
 
 # -g sends signals to the whole process group, so docker stop reaches the

@@ -62,7 +62,6 @@ Podman accepts the same commands.
 | `CONNECTION_NAME` | `PROJECT:REGION:INSTANCE` |
 | `DB_USER` | IAM database user, usually your Google email |
 | `DB_NAME` | Database name |
-| `PROXY_PORT` | Port of the proxy inside the container (default `5432`) |
 | `PRIVATE_IP` | `true` (default) adds `--private-ip`. Then the host must reach the VPC, for example through a VPN |
 
 ## Is a login before `cloud-sql-proxy` necessary?

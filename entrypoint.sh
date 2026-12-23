@@ -13,14 +13,13 @@ Usage: <image> [MODE] [ARGS...]
 
 Modes:
   psql [ARGS...]   Open psql through the proxy (default). ARGS go to psql.
-  proxy            Run only the proxy, listening on 0.0.0.0:$PROXY_PORT.
+  proxy            Run only the proxy, listening on 0.0.0.0:5432.
   shell            Open bash with the proxy running in the background.
 
 Environment:
   CONNECTION_NAME  Instance connection name, PROJECT:REGION:INSTANCE (required)
   DB_USER          IAM database user, usually your Google email (psql and shell)
   DB_NAME          Database name (psql and shell)
-  PROXY_PORT       Local proxy port (default 5432)
   PRIVATE_IP       Connect to the instance private IP (default true)
 EOF
 }
@@ -59,7 +58,7 @@ login() {
 }
 
 proxy_args() {
-  local args=(--enable-builtin-metrics=false --auto-iam-authn --port "${PROXY_PORT}")
+  local args=(--enable-builtin-metrics=false --auto-iam-authn --port 5432)
   [[ "${PRIVATE_IP}" == "true" ]] && args+=(--private-ip)
   args+=("$@" "${CONNECTION_NAME}")
   printf '%s\n' "${args[@]}"
@@ -139,11 +138,11 @@ psql)
   # Not exec: the EXIT trap must stop the proxy. It also revokes the login
   # if the psqlrc did not, for example when psql fails to log in or gets -X.
   PSQLRC=/usr/local/share/pg-cloud-sql-proxy/psqlrc \
-    psql "host=127.0.0.1 port=${PROXY_PORT} user=${DB_USER} dbname=${DB_NAME}" "$@"
+    psql "host=127.0.0.1 port=5432 user=${DB_USER} dbname=${DB_NAME}" "$@"
   ;;
 shell)
   start_proxy_in_background
-  export PGHOST=127.0.0.1 PGPORT="${PROXY_PORT}" PGUSER="${DB_USER}" PGDATABASE="${DB_NAME}"
+  export PGHOST=127.0.0.1 PGPORT=5432 PGUSER="${DB_USER}" PGDATABASE="${DB_NAME}"
   echo "Proxy is running. psql connects with the PG* variables already set." >&2
   trap : INT
   # An interactive bash moves to its own process group, so tini -g does not
