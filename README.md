@@ -6,6 +6,10 @@ You log in to Google inside the container. The OAuth token stays in a `tmpfs` (m
 
 ## Usage
 
+The image is available for `linux/amd64` and `linux/arm64`. Podman accepts the same commands.
+
+### Open `psql` (default)
+
 ```bash
 docker run -it --rm \
   --cap-drop ALL --security-opt no-new-privileges \
@@ -16,6 +20,39 @@ docker run -it --rm \
   robsonpeixoto/pg-cloud-sql-proxy
 ```
 
+1. The container prints a Google login URL.
+2. Open the URL in your browser and log in.
+3. Copy the verification code from the browser into the terminal.
+4. `cloud-sql-proxy` starts in the background. Then `psql` opens.
+5. As soon as `psql` logs in, the container revokes the Google token. The open `psql` session continues to work.
+6. Exit `psql`. The proxy stops, and the container stops.
+
+Arguments after `psql` go to `psql`. For example, to run one query, end the command with `robsonpeixoto/pg-cloud-sql-proxy psql -c 'select 1'`.
+
+### Run only the proxy
+
+Use this mode for GUI clients, or for a `psql` on the host:
+
+```bash
+docker run -it --rm \
+  --cap-drop ALL --security-opt no-new-privileges \
+  --tmpfs /home/app/.config \
+  -p 127.0.0.1:5432:5432 \
+  -e CONNECTION_NAME='my-project:my-region:my-instance' \
+  robsonpeixoto/pg-cloud-sql-proxy proxy
+```
+
+Log in as in the steps above. Then connect from another terminal, without a password:
+
+```bash
+psql 'host=127.0.0.1 port=5432 user=me@my-company.com dbname=my-database'
+```
+
+- This mode does not need `DB_USER` or `DB_NAME`. The client sends them.
+- The port inside the container is always `5432`. For a different host port, change only the first number, for example `-p 127.0.0.1:6543:5432`.
+- Keep `127.0.0.1` in `-p`. The proxy adds the IAM token itself, so while the container runs, any process that reaches the port can log in as you without a password.
+- `Ctrl-C` stops the proxy and revokes the token.
+
 ### Why `--tmpfs`
 
 gcloud writes the token to `/home/app/.config/gcloud/application_default_credentials.json`. Without `--tmpfs`, this file goes to the writable layer of the container, which is a directory on the disk of the host. With rootless Docker or Podman, your host user owns that directory. Any process that runs as your user, an AI agent for example, can then read the token without `docker exec`.
@@ -23,15 +60,6 @@ gcloud writes the token to `/home/app/.config/gcloud/application_default_credent
 With `--tmpfs`, the file stays in memory, in the mount namespace of the container. It never goes to the disk, and Docker discards it when the container stops.
 
 `--tmpfs` does not stop a process that can run `docker exec` or `docker cp`: such a process controls the container. To protect the token from an AI agent, do not let the agent use Docker or Podman.
-
-The image is available for `linux/amd64` and `linux/arm64`.
-
-1. The container prints a Google login URL.
-2. Open the URL in your browser and log in.
-3. Copy the verification code from the browser into the terminal.
-4. `cloud-sql-proxy` starts in the background. Then `psql` opens.
-5. As soon as `psql` logs in, the container revokes the Google token. The open `psql` session continues to work.
-6. Exit `psql`. The proxy stops, and the container stops.
 
 ### The token works for one login only
 
@@ -51,17 +79,15 @@ Put the mode and its arguments after the image name:
 | --- | --- |
 | `psql -c 'select 1'` | Opens `psql` (the default mode). Extra arguments go to `psql` |
 | `shell` | Opens `bash` with the proxy running and the `PG*` variables set. `psql` uses these variables |
-| `proxy` | Runs only the proxy, for GUI clients. To connect from the host, add `-p 127.0.0.1:5432:5432` |
-
-Podman accepts the same commands.
+| `proxy` | Runs [only the proxy](#run-only-the-proxy) |
 
 ## Environment variables
 
 | Variable | Meaning |
 | --- | --- |
 | `CONNECTION_NAME` | `PROJECT:REGION:INSTANCE` |
-| `DB_USER` | IAM database user, usually your Google email |
-| `DB_NAME` | Database name |
+| `DB_USER` | IAM database user, usually your Google email. Not needed in `proxy` mode |
+| `DB_NAME` | Database name. Not needed in `proxy` mode |
 | `PRIVATE_IP` | `true` (default) adds `--private-ip`. Then the host must reach the VPC, for example through a VPN |
 
 ## Is a login before `cloud-sql-proxy` necessary?
