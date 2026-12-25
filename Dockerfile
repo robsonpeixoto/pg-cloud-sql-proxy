@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Literal tags and digests, not ARGs, so Dependabot can bump them.
-FROM gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.2@sha256:e2f76afa419dafa07229fdfe7dfaf5814f68c6e4b82658669ef187d90c9c55d0 AS proxy
+FROM gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.4@sha256:701a325469008ded1e24d4bc725176334611ca241e338bd2634d25e89c4488bc AS proxy
 
 FROM debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
